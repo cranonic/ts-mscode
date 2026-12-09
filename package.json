@@ -1,12 +1,12 @@
 {
   "name": "language-support-typescript",
-  "version": "1.0.0",
+  "version": "1.2.0",
   "type": "module",
   "scripts": {
-    "build": "node .mscode/msce.js build",
-    "watch": "node .mscode/msce.js watch",
-    "package": "node .mscode/msce.js package",
-    "publish": "node .mscode/msce.js publish"
+    "build": "node ../../msce/bin/msce.js build",
+    "watch": "node ../../msce/bin/msce.js watch",
+    "package": "node ../../msce/bin/msce.js package",
+    "publish": "node ../../msce/bin/msce.js publish"
   },
   "dependencies": {},
   "devDependencies": {

@@ -1,8 +1,8 @@
 {
   "id": "language-support.typescript",
   "name": "TS/JS",
-  "description": "Full TypeScript & JavaScript language features via built-in TypeScript Web Worker LSP (default) or external typescript-language-server in Alpine/native terminal — IntelliSense, inlay hints, refactoring, formatting, and project-wide navigation.",
-  "version": "1.1.0",
+  "description": "Full TypeScript & JavaScript language features via built-in TypeScript Web Worker LSP (default) or external typescript-language-server in Alpine/native terminal — IntelliSense, status bar controls, inlay hints, refactoring, formatting, and project-wide navigation.",
+  "version": "1.2.0",
   "category": "Language Support",
   "tags": ["typescript", "javascript", "ts", "js", "tsx", "jsx", "intellisense", "inlay-hints", "lsp", "web-worker"],
   "activates": ["typescript", "typescriptreact", "javascript", "javascriptreact", "json", "jsonc"],
@@ -45,13 +45,29 @@
     ],
     "commands": [
       {
+        "id": "typescript.lspActions",
+        "title": "TypeScript: Language Server Controls",
+        "icon": "code"
+      },
+      {
+        "id": "typescript.startTsServer",
+        "title": "TypeScript: Start TS Server",
+        "icon": "play"
+      },
+      {
+        "id": "typescript.stopTsServer",
+        "title": "TypeScript: Stop TS Server",
+        "icon": "debug-stop"
+      },
+      {
         "id": "typescript.restartTsServer",
         "title": "TypeScript: Restart TS Server",
         "icon": "refresh"
       },
       {
         "id": "typescript.selectServerMode",
-        "title": "TypeScript: Toggle Language Server Mode (Web Worker / Terminal)"
+        "title": "TypeScript: Toggle Language Server Mode (Web Worker / Terminal)",
+        "icon": "settings"
       },
       {
         "id": "typescript.selectTypeScriptVersion",
