@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.2.0
+## 1.1.0
 - Added status bar LSP indicator (`{TS}`, `{JS}`, `{JSX}`, `{TSX}`) with live state updates and Quick Pick controls (`typescript.lspActions`)
 - Added `typescript.startTsServer` and `typescript.stopTsServer` commands
 - Added `typescript.statusBar.enabled` and `typescript.statusBar.showMode` settings
