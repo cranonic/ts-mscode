@@ -1,4 +1,4 @@
-# TypeScript and JavaScript for Mono Studio
+# TypeScript and JavaScript for MS Code
 
 Full **TypeScript** & **JavaScript** language support via built-in **Web Worker LSP** (default) or external [`typescript-language-server`](https://github.com/typescript-language-server/typescript-language-server) in Alpine proot / native Termux.
 
@@ -42,10 +42,3 @@ Inlay hints require:
 ## Settings
 
 All extension settings live under **Settings → Extensions → TS/JS** (`Validation`, `TS Server`, `Status Bar`, `Suggest`, `Preferences`, `Hover`, `Inlay Hints`, `Format`, `Refactor`, `Diagnostics`).
-
-## Support
-
-*   **GitHub Profile:** [Sou6900](https://github.com/Sou6900)
-*   **YouTube:** [@devsou](https://www.youtube.com/@devsou)
-*   **Telegram (Mono Studio):** [monostudio](https://t.me/monostudio_in)
-*   **Telegram (Dev):** [sourav0chand](https://t.me/sourav0chand)

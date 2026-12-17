@@ -1,16 +1,44 @@
 {
   "id": "language-support.typescript",
   "name": "TS/JS",
-  "description": "Full TypeScript & JavaScript language features via built-in TypeScript Web Worker LSP (default) or external typescript-language-server in Alpine/native terminal — IntelliSense, status bar controls, inlay hints, refactoring, formatting, and project-wide navigation.",
-  "version": "1.1.0",
+  "description": "Full TypeScript & JavaScript language features (Web Worker LSP or terminal typescript-language-server) plus built-in Node.js / TypeScript DAP debugging.",
+  "version": "1.2.0",
   "category": "Language Support",
-  "tags": ["typescript", "javascript", "ts", "js", "tsx", "jsx", "intellisense", "inlay-hints", "lsp", "web-worker"],
-  "activates": ["typescript", "typescriptreact", "javascript", "javascriptreact", "json", "jsonc"],
+  "tags": [
+    "typescript",
+    "javascript",
+    "ts",
+    "js",
+    "tsx",
+    "jsx",
+    "intellisense",
+    "inlay-hints",
+    "lsp",
+    "web-worker",
+    "debug",
+    "dap",
+    "node"
+  ],
+  "permissions": ["debug", "terminal.exec"],
+  "activates": [
+    "typescript",
+    "typescriptreact",
+    "javascript",
+    "javascriptreact",
+    "json",
+    "jsonc",
+    "onDebug:node",
+    "onDebug:pwa-node",
+    "onDebugInitialConfigurations",
+    "onDebugResolve:node",
+    "onDebugResolve:pwa-node"
+  ],
   "icon": "image/icon.png",
   "iconColor": "#3178C6",
   "iconLetter": "TS",
   "main": "dist/main.js",
   "source": "main.js",
+  "files": ["adapters"],
   "readme": "README.md",
   "changelog": "CHANGELOG.md",
   "license": "LICENSE.txt",
@@ -43,10 +71,132 @@
       { "language": "javascript", "path": "./snippets/javascript.json" },
       { "language": "javascriptreact", "path": "./snippets/javascript.json" }
     ],
+    "breakpoints": [
+      { "language": "javascript" },
+      { "language": "javascriptreact" },
+      { "language": "typescript" },
+      { "language": "typescriptreact" }
+    ],
+    "debuggers": [
+      {
+        "type": "node",
+        "label": "Node.js / TypeScript",
+        "program": "adapters/mono-node-debug.mjs",
+        "runtime": "node",
+        "languages": ["javascript", "javascriptreact", "typescript", "typescriptreact"],
+        "initialConfigurations": [
+          {
+            "type": "node",
+            "request": "launch",
+            "name": "Debug Current JS/TS File",
+            "program": "${file}",
+            "cwd": "${workspaceFolder}",
+            "skipFiles": ["<node_internals>/**"]
+          },
+          {
+            "type": "node",
+            "request": "launch",
+            "name": "Debug npm Script",
+            "runtimeExecutable": "npm",
+            "runtimeArgs": ["run", "dev"],
+            "cwd": "${workspaceFolder}"
+          },
+          {
+            "type": "node",
+            "request": "attach",
+            "name": "Attach to Node.js (127.0.0.1:9229)",
+            "address": "127.0.0.1",
+            "port": 9229
+          }
+        ],
+        "configurationSnippets": [
+          {
+            "label": "Node.js: Launch Program",
+            "description": "Launch a JavaScript or TypeScript file in debug mode",
+            "body": {
+              "type": "node",
+              "request": "launch",
+              "name": "${1:Launch Program}",
+              "program": "${2:${workspaceFolder}/index.js}",
+              "cwd": "${workspaceFolder}"
+            }
+          },
+          {
+            "label": "Node.js: Attach by Port",
+            "description": "Attach to a local Node.js process listening on 127.0.0.1",
+            "body": {
+              "type": "node",
+              "request": "attach",
+              "name": "${1:Attach to Node}",
+              "address": "127.0.0.1",
+              "port": 9229
+            }
+          }
+        ],
+        "configurationAttributes": {
+          "launch": {
+            "required": [],
+            "properties": {
+              "program": {
+                "type": "string",
+                "description": "Absolute path to the JS/TS file to debug."
+              },
+              "args": {
+                "type": "array",
+                "description": "Command-line arguments passed to the program."
+              },
+              "cwd": {
+                "type": "string",
+                "description": "Working directory for the launched program."
+              },
+              "runtimeExecutable": {
+                "type": "string",
+                "description": "Runtime to use (e.g. node, npm, tsx)."
+              },
+              "runtimeArgs": {
+                "type": "array",
+                "description": "Arguments passed to the runtime executable."
+              },
+              "env": {
+                "type": "object",
+                "description": "Environment variables passed to the program."
+              },
+              "stopOnEntry": {
+                "type": "boolean",
+                "default": false,
+                "description": "Automatically pause on the first line of the program."
+              }
+            }
+          },
+          "attach": {
+            "required": ["port"],
+            "properties": {
+              "address": {
+                "type": "string",
+                "default": "127.0.0.1",
+                "description": "Loopback address of the Node.js inspector (127.0.0.1 / localhost only)."
+              },
+              "port": {
+                "type": "number",
+                "default": 9229,
+                "description": "Inspector port to attach to."
+              }
+            }
+          }
+        }
+      },
+      {
+        "type": "pwa-node",
+        "label": "Node.js (VS Code Compatibility)",
+        "program": "adapters/mono-node-debug.mjs",
+        "runtime": "node",
+        "languages": ["javascript", "javascriptreact", "typescript", "typescriptreact"]
+      }
+    ],
     "commands": [
       {
         "id": "typescript.lspActions",
-        "title": "TypeScript: Language Server Controls",
+        "title": "TypeScript: Language Server & Debug Controls",
         "icon": "code"
       },
       {
@@ -82,8 +232,44 @@
         "title": "TypeScript: Open TS Server Log"
       },
       {
+        "id": "typescript.organizeImports",
+        "title": "TypeScript: Organize Imports"
+      },
+      {
+        "id": "typescript.sortImports",
+        "title": "TypeScript: Sort Imports"
+      },
+      {
+        "id": "typescript.removeUnusedImports",
+        "title": "TypeScript: Remove Unused Imports"
+      },
+      {
+        "id": "typescript.fixAll",
+        "title": "TypeScript: Fix All Auto-fixable Problems"
+      },
+      {
         "id": "javascript.reloadProjects",
         "title": "JavaScript: Reload Projects"
+      },
+      {
+        "id": "typescript.debug.currentFile",
+        "title": "Node.js / TS: Debug Current File",
+        "icon": "debug-alt"
+      },
+      {
+        "id": "typescript.debug.npmScript",
+        "title": "Node.js / TS: Debug npm Script",
+        "icon": "debug-start"
+      },
+      {
+        "id": "typescript.debug.attachLoopback",
+        "title": "Node.js / TS: Attach to Local Inspector",
+        "icon": "plug"
+      },
+      {
+        "id": "typescript.debug.doctor",
+        "title": "Node.js / TS: Run Debug Doctor",
+        "icon": "heart"
       }
     ],
     "configuration": "settings.json"

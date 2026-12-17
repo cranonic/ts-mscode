@@ -11,20 +11,15 @@ export const TS_JS_LANGS = ['typescript', 'typescriptreact', 'javascript', 'java
 export const TYPESCRIPT_VERSION = '5.8.3';
 export const TS_LANGUAGE_SERVER_VERSION = '4.3.3';
 
-/**
- * Shell check that works cleanly in BOTH Alpine Linux (proot, where $PREFIX is unset
- * and global npm root is /usr/lib/node_modules or /usr/local/lib/node_modules)
- * and Termux native (where $PREFIX is set).
- */
+/** Mobile-safe default memory cap (MB) for tsserver on Android/tablet devices. */
+export const DEFAULT_MAX_TSSERVER_MEMORY = 1024;
+
 export const TS_CHECK_CMD =
   'command -v typescript-language-server >/dev/null 2>&1 && ' +
   '(test -f "${PREFIX:-/usr}/lib/node_modules/typescript/lib/tsserver.js" || ' +
   'test -f "/usr/local/lib/node_modules/typescript/lib/tsserver.js" || ' +
   'test -f "$(npm root -g 2>/dev/null)/typescript/lib/tsserver.js")';
 
-/**
- * Post-install shell commands safe for both Alpine (proot) and Termux (native).
- */
 export const TS_POST_INSTALL = [
   'TS_PREFIX="${PREFIX:-$(npm prefix -g 2>/dev/null || echo /usr)}" && ' +
     'npm uninstall -g --prefix "$TS_PREFIX" typescript 2>/dev/null || true',
@@ -34,6 +29,150 @@ export const TS_POST_INSTALL = [
     'echo "[TS-ext] installed tsserver at: $TS_ROOT/typescript/lib/tsserver.js" && ' +
     'test -f "$TS_ROOT/typescript/lib/tsserver.js" && command -v typescript-language-server >/dev/null 2>&1',
 ];
+
+function buildFormatOptions(get, prefix) {
+  return {
+    insertSpaceAfterCommaDelimiter: get(`${prefix}.format.insertSpaceAfterCommaDelimiter`, true),
+    insertSpaceAfterSemicolonInForStatements: get(
+      `${prefix}.format.insertSpaceAfterSemicolonInForStatements`,
+      true,
+    ),
+    insertSpaceBeforeAndAfterBinaryOperators: get(
+      `${prefix}.format.insertSpaceBeforeAndAfterBinaryOperators`,
+      true,
+    ),
+    insertSpaceAfterKeywordsInControlFlowStatements: get(
+      `${prefix}.format.insertSpaceAfterKeywordsInControlFlowStatements`,
+      true,
+    ),
+    insertSpaceAfterFunctionKeywordForAnonymousFunctions: get(
+      `${prefix}.format.insertSpaceAfterFunctionKeywordForAnonymousFunctions`,
+      true,
+    ),
+    insertSpaceBeforeFunctionParenthesis: get(
+      `${prefix}.format.insertSpaceBeforeFunctionParenthesis`,
+      false,
+    ),
+    insertSpaceAfterOpeningAndBeforeClosingNonemptyParenthesis: get(
+      `${prefix}.format.insertSpaceAfterOpeningAndBeforeClosingNonemptyParenthesis`,
+      false,
+    ),
+    insertSpaceAfterOpeningAndBeforeClosingNonemptyBrackets: get(
+      `${prefix}.format.insertSpaceAfterOpeningAndBeforeClosingNonemptyBrackets`,
+      false,
+    ),
+    insertSpaceAfterOpeningAndBeforeClosingNonemptyBraces: get(
+      `${prefix}.format.insertSpaceAfterOpeningAndBeforeClosingNonemptyBraces`,
+      true,
+    ),
+    insertSpaceAfterOpeningAndBeforeClosingTemplateStringBraces: get(
+      `${prefix}.format.insertSpaceAfterOpeningAndBeforeClosingTemplateStringBraces`,
+      false,
+    ),
+    placeOpenBraceOnNewLineForFunctions: get(
+      `${prefix}.format.placeOpenBraceOnNewLineForFunctions`,
+      false,
+    ),
+    placeOpenBraceOnNewLineForControlBlocks: get(
+      `${prefix}.format.placeOpenBraceOnNewLineForControlBlocks`,
+      false,
+    ),
+    semicolons: get(`${prefix}.format.semicolons`, 'ignore'),
+    indentSize: get(`${prefix}.format.indentSize`, 2),
+    convertTabsToSpaces: get(`${prefix}.format.convertTabsToSpaces`, true),
+  };
+}
+
+function buildPreferences(get, prefix, inlayEnabled) {
+  const isJs = prefix === 'javascript';
+  return {
+    includeCompletionsForModuleExports: get(`${prefix}.suggest.autoImports`, true),
+    includeCompletionsForImportStatements: get(
+      `${prefix}.suggest.includeCompletionsForImportStatements`,
+      get('typescript.suggest.includeCompletionsForImportStatements', true),
+    ),
+    includeCompletionsWithSnippetText: get(`${prefix}.suggest.completeFunctionCalls`, true),
+    includeAutomaticOptionalChainCompletions: get(`${prefix}.suggest.enabled`, true),
+    includeCompletionsWithInsertText: true,
+    includeCompletionsWithClassMemberSnippets: get(
+      `${prefix}.suggest.classMemberSnippets.enabled`,
+      get('typescript.suggest.classMemberSnippets.enabled', true),
+    ),
+    includeCompletionsWithObjectLiteralMethodSnippets: get(
+      `${prefix}.suggest.objectLiteralMethodSnippets.enabled`,
+      get('typescript.suggest.objectLiteralMethodSnippets.enabled', true),
+    ),
+    includePackageJsonAutoImports: get(
+      `${prefix}.preferences.includePackageJsonAutoImports`,
+      get('typescript.preferences.includePackageJsonAutoImports', 'auto'),
+    ),
+    importModuleSpecifierPreference: get(
+      `${prefix}.preferences.importModuleSpecifier`,
+      get('typescript.preferences.importModuleSpecifier', 'shortest'),
+    ),
+    importModuleSpecifierEnding: get(
+      `${prefix}.preferences.importModuleSpecifierEnding`,
+      get('typescript.preferences.importModuleSpecifierEnding', 'auto'),
+    ),
+    jsxAttributeCompletionStyle: get(
+      `${prefix}.preferences.jsxAttributeCompletionStyle`,
+      get('typescript.preferences.jsxAttributeCompletionStyle', 'auto'),
+    ),
+    autoImportFileExcludePatterns: get(
+      `${prefix}.preferences.autoImportFileExcludePatterns`,
+      get('typescript.preferences.autoImportFileExcludePatterns', []),
+    ),
+    allowIncompleteCompletions: true,
+    allowTextChangesInNewFiles: true,
+    providePrefixAndSuffixTextForRename: get(
+      `${prefix}.preferences.renameShorthandProperties`,
+      get('typescript.preferences.renameShorthandProperties', true),
+    ),
+    useAliasesForRenames: get(
+      `${prefix}.preferences.useAliasesForRenames`,
+      get('typescript.preferences.useAliasesForRenames', true),
+    ),
+    allowRenameOfImportPath: true,
+    includeInlayParameterNameHints: inlayEnabled
+      ? get(`${prefix}.inlayHints.parameterNames.enabled`, 'all')
+      : 'none',
+    includeInlayParameterNameHintsWhenArgumentMatchesName: !get(
+      `${prefix}.inlayHints.parameterNames.suppressWhenArgumentMatchesName`,
+      get('typescript.inlayHints.parameterNames.suppressWhenArgumentMatchesName', true),
+    ),
+    includeInlayFunctionParameterTypeHints:
+      inlayEnabled && get(`${prefix}.inlayHints.parameterTypes.enabled`, !isJs),
+    includeInlayVariableTypeHints:
+      inlayEnabled && get(`${prefix}.inlayHints.variableTypes.enabled`, !isJs),
+    includeInlayVariableTypeHintsWhenTypeMatchesName: !get(
+      `${prefix}.inlayHints.variableTypes.suppressWhenTypeMatchesName`,
+      get('typescript.inlayHints.variableTypes.suppressWhenTypeMatchesName', true),
+    ),
+    includeInlayPropertyDeclarationTypeHints:
+      inlayEnabled &&
+      get(
+        `${prefix}.inlayHints.propertyDeclarationTypes.enabled`,
+        !isJs && get('typescript.inlayHints.propertyDeclarationTypes.enabled', true),
+      ),
+    includeInlayFunctionLikeReturnTypeHints:
+      inlayEnabled && get(`${prefix}.inlayHints.functionLikeReturnTypes.enabled`, !isJs),
+    includeInlayEnumMemberValueHints:
+      inlayEnabled &&
+      get(
+        `${prefix}.inlayHints.enumMemberValues.enabled`,
+        !isJs && get('typescript.inlayHints.enumMemberValues.enabled', true),
+      ),
+    quotePreference: get(
+      `${prefix}.preferences.quoteStyle`,
+      get('typescript.preferences.quoteStyle', 'auto'),
+    ),
+    useLabelDetailsInCompletionEntries: true,
+    generateReturnInDocTemplate: get(
+      `${prefix}.suggest.jsdoc.generateReturns`,
+      get('typescript.suggest.jsdoc.generateReturns', true),
+    ),
+  };
+}
 
 /**
  * Build initialization / feature options from workspace settings.
@@ -46,65 +185,40 @@ export function resolveTsOptions(settings) {
   const inlayEnabled = get('typescript.inlayHints.enabled', true);
   const serverMode = get('typescript.server.mode', 'web-worker');
 
-  const preferences = {
-    includeCompletionsForModuleExports: get('typescript.suggest.autoImports', true),
-    includeCompletionsForImportStatements: get('typescript.suggest.includeCompletionsForImportStatements', true),
-    includeCompletionsWithSnippetText: get('typescript.suggest.completeFunctionCalls', true),
-    includeAutomaticOptionalChainCompletions: get('typescript.suggest.enabled', true),
-    includePackageJsonAutoImports: get('typescript.preferences.includePackageJsonAutoImports', 'auto'),
-    importModuleSpecifierPreference: get('typescript.preferences.importModuleSpecifier', 'shortest'),
-    importModuleSpecifierEnding: get('typescript.preferences.importModuleSpecifierEnding', 'auto'),
-    jsxAttributeCompletionStyle: get('typescript.preferences.jsxAttributeCompletionStyle', 'auto'),
-    allowIncompleteCompletions: true,
-    allowTextChangesInNewFiles: true,
-    providePrefixAndSuffixTextForRename: get('typescript.preferences.renameShorthandProperties', true),
-    allowRenameOfImportPath: true,
-    includeInlayParameterNameHints: inlayEnabled
-      ? get('typescript.inlayHints.parameterNames.enabled', 'all')
-      : 'none',
-    includeInlayParameterNameHintsWhenArgumentMatchesName: !get(
-      'typescript.inlayHints.parameterNames.suppressWhenArgumentMatchesName',
-      true,
+  const preferences = buildPreferences(get, 'typescript', inlayEnabled);
+  const jsPreferences = buildPreferences(get, 'javascript', inlayEnabled);
+  const formatOptions = buildFormatOptions(get, 'typescript');
+  const jsFormatOptions = buildFormatOptions(get, 'javascript');
+
+  const implicitProjectConfiguration = {
+    checkJs: get('js/ts.implicitProjectConfig.checkJs', get('typescript.implicitProjectConfig.checkJs', false)),
+    experimentalDecorators: get(
+      'js/ts.implicitProjectConfig.experimentalDecorators',
+      get('typescript.implicitProjectConfig.experimentalDecorators', false),
     ),
-    includeInlayFunctionParameterTypeHints:
-      inlayEnabled && get('typescript.inlayHints.parameterTypes.enabled', true),
-    includeInlayVariableTypeHints:
-      inlayEnabled && get('typescript.inlayHints.variableTypes.enabled', true),
-    includeInlayVariableTypeHintsWhenTypeMatchesName: !get(
-      'typescript.inlayHints.variableTypes.suppressWhenTypeMatchesName',
-      true,
+    strictNullChecks: get(
+      'js/ts.implicitProjectConfig.strictNullChecks',
+      get('typescript.implicitProjectConfig.strictNullChecks', true),
     ),
-    includeInlayPropertyDeclarationTypeHints:
-      inlayEnabled && get('typescript.inlayHints.propertyDeclarationTypes.enabled', true),
-    includeInlayFunctionLikeReturnTypeHints:
-      inlayEnabled && get('typescript.inlayHints.functionLikeReturnTypes.enabled', true),
-    includeInlayEnumMemberValueHints:
-      inlayEnabled && get('typescript.inlayHints.enumMemberValues.enabled', true),
-    quotePreference: get('typescript.preferences.quoteStyle', 'auto'),
-    includeCompletionsWithClassMemberSnippets: get(
-      'typescript.suggest.classMemberSnippets.enabled',
-      true,
+    strictFunctionTypes: get(
+      'js/ts.implicitProjectConfig.strictFunctionTypes',
+      get('typescript.implicitProjectConfig.strictFunctionTypes', true),
     ),
-    includeCompletionsWithObjectLiteralMethodSnippets: get(
-      'typescript.suggest.objectLiteralMethodSnippets.enabled',
-      true,
-    ),
-    useLabelDetailsInCompletionEntries: true,
+    target: get('js/ts.implicitProjectConfig.target', get('typescript.implicitProjectConfig.target', 'ES2022')),
+    module: get('js/ts.implicitProjectConfig.module', get('typescript.implicitProjectConfig.module', 'ESNext')),
   };
 
-  const formatOptions = {
-    insertSpaceAfterCommaDelimiter: get('typescript.format.insertSpaceAfterCommaDelimiter', true),
-    insertSpaceAfterSemicolonInForStatements: get('typescript.format.insertSpaceAfterSemicolonInForStatements', true),
-    insertSpaceBeforeAndAfterBinaryOperators: get('typescript.format.insertSpaceBeforeAndAfterBinaryOperators', true),
-    insertSpaceAfterKeywordsInControlFlowStatements: get('typescript.format.insertSpaceAfterKeywordsInControlFlowStatements', true),
-    insertSpaceAfterFunctionKeywordForAnonymousFunctions: get('typescript.format.insertSpaceAfterFunctionKeywordForAnonymousFunctions', true),
-    insertSpaceBeforeFunctionParenthesis: get('typescript.format.insertSpaceBeforeFunctionParenthesis', false),
-    placeOpenBraceOnNewLineForFunctions: get('typescript.format.placeOpenBraceOnNewLineForFunctions', false),
-    placeOpenBraceOnNewLineForControlBlocks: get('typescript.format.placeOpenBraceOnNewLineForControlBlocks', false),
-    semicolons: get('typescript.format.semicolons', 'ignore'),
-    indentSize: get('typescript.format.indentSize', 2),
-    convertTabsToSpaces: get('typescript.format.convertTabsToSpaces', true),
+  const codeLens = {
+    references: get('typescript.referencesCodeLens.enabled', false),
+    referencesAllFunctions: get('typescript.referencesCodeLens.showOnAllFunctions', false),
+    implementations: get('typescript.implementationsCodeLens.enabled', false),
+    implementationsInterfaceMethods: get(
+      'typescript.implementationsCodeLens.showOnInterfaceMethods',
+      false,
+    ),
   };
+
+  const maxTsServerMemory = get('typescript.tsserver.maxTsServerMemory', DEFAULT_MAX_TSSERVER_MEMORY);
 
   return {
     mode: serverMode === 'terminal' ? 'terminal' : 'web-worker',
@@ -115,6 +229,7 @@ export function resolveTsOptions(settings) {
     hover: get('typescript.hover.enabled', true),
     inlayHints: inlayEnabled && get('lsp.typescript.inlayHints', true),
     codeActions: get('typescript.suggest.enabled', true),
+    codeLens: codeLens.references || codeLens.implementations,
     semanticTokens: true,
     semanticHighlighting: true,
     onTypeFormatting: get('typescript.format.enable', true),
@@ -122,14 +237,29 @@ export function resolveTsOptions(settings) {
     hostInfo: 'mscode',
     preferences,
     formatOptions,
+    javascript: {
+      preferences: jsPreferences,
+      formatOptions: jsFormatOptions,
+      suggestPaths: get('javascript.suggest.paths', true),
+      autoClosingTags: get('javascript.autoClosingTags', true),
+    },
+    typescript: {
+      preferences,
+      formatOptions,
+      suggestPaths: get('typescript.suggest.paths', true),
+      autoClosingTags: get('typescript.autoClosingTags', true),
+      codeLens,
+    },
+    implicitProjectConfiguration,
 
     initializationOptions: {
       preferences,
       formatOptions,
+      implicitProjectConfiguration,
       tsserver: {
         ...(get('typescript.tsdk', '') ? { path: get('typescript.tsdk', '') } : {}),
         logVerbosity: get('typescript.tsserver.log', 'off'),
-        maxTsServerMemory: get('typescript.tsserver.maxTsServerMemory', 3072),
+        maxTsServerMemory,
       },
     },
 
@@ -143,6 +273,7 @@ export function resolveTsOptions(settings) {
       javascript: get('javascript.format.enable', true),
     },
 
+    reportStyleChecksAsWarnings: get('typescript.reportStyleChecksAsWarnings', true),
     locale: get('typescript.locale', 'auto'),
     disableAutomaticTypeAcquisition: get('typescript.disableAutomaticTypeAcquisition', false),
     npm: get('typescript.npm', ''),
@@ -150,10 +281,6 @@ export function resolveTsOptions(settings) {
   };
 }
 
-/**
- * Build the LSP server registration config supporting both Web Worker (default)
- * and external Alpine/Termux typescript-language-server (terminal mode).
- */
 export function buildServerConfig() {
   return {
     packages: ['nodejs', 'npm'],

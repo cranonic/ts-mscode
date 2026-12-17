@@ -1,4 +1,5 @@
-// main.js — TypeScript & JavaScript Language Features (Web Worker LSP + Alpine/native typescript-language-server)
+// main.js — TypeScript & JavaScript Language Features + Node.js/TS DAP Debugger
+// (Web Worker LSP + Alpine/native typescript-language-server + zero-dep Node DAP adapter)
 
 import { window, lsp, commands, workspace } from '@mscode/api';
 import {
@@ -6,11 +7,13 @@ import {
   buildServerConfig,
   resolveTsOptions,
 } from './serverConfig.js';
+import { registerNodeDebugging } from './debugProvider.js';
+import { registerTsParityCommands } from './tsCommands.js';
 
 export { TS_JS_LANGS, buildServerConfig, resolveTsOptions };
 
 export function activate(context) {
-  console.log('[TypeScript] Activating — registering TS/JS LSP (Web Worker / Terminal)…');
+  console.log('[TypeScript] Activating — registering TS/JS LSP & Node/TS DAP debugger…');
 
   const config = buildServerConfig();
   const registration = lsp.registerServer(TS_JS_LANGS, config);
@@ -20,9 +23,17 @@ export function activate(context) {
   } else {
     context.subscriptions.push({
       dispose: () => {
-        try { lsp.unregisterServer(TS_JS_LANGS); } catch (_) {}
+        try {
+          lsp.unregisterServer(TS_JS_LANGS);
+        } catch (_) {}
       },
     });
+  }
+
+  // ── Node.js / TypeScript DAP Debugging ───────────────────────────────────
+  const debugDisposables = registerNodeDebugging(context);
+  for (const d of debugDisposables) {
+    if (d && typeof d.dispose === 'function') context.subscriptions.push(d);
   }
 
   // ── Status Bar LSP Indicator ─────────────────────────────────────────────
@@ -57,7 +68,7 @@ export function activate(context) {
     priority: 55,
     icon: 'code',
     label: '{TS}',
-    tooltip: 'TypeScript / JavaScript Language Server (Click for controls)',
+    tooltip: 'TypeScript / JavaScript Language Server & Debugger (Click for controls)',
     when: tsWhen,
     hidden: !initialCfg.enabled,
     command: 'typescript.lspActions',
@@ -135,7 +146,7 @@ export function activate(context) {
     context.subscriptions.push(configSub);
   }
 
-  // ── Commands ─────────────────────────────────────────────────────────────
+  // ── Core LSP Lifecycle Commands ──────────────────────────────────────────
   const startCmd = commands.registerCommand('typescript.startTsServer', async () => {
     renderStatus({ ...lastState, state: 'starting' });
     const reg = lsp.registerServer(TS_JS_LANGS, buildServerConfig());
@@ -205,43 +216,12 @@ export function activate(context) {
     );
   });
 
-  const goToConfigCmd = commands.registerCommand('typescript.goToProjectConfig', async () => {
-    const folders = workspace.workspaceFolders || [];
-    const root = folders[0]?.uri || workspace.workspacePath || '';
-    if (!root) {
-      window.showErrorMessage('No workspace folder open.');
-      return;
-    }
-    const base = String(root).replace(/^file:\/\//, '');
-    window.showInformationMessage(`Look for tsconfig.json / jsconfig.json under: ${base}`);
-  });
-
-  const selectVersionCmd = commands.registerCommand('typescript.selectTypeScriptVersion', () => {
-    const cfg = workspace.getConfiguration?.('typescript');
-    const mode = cfg?.get?.('server.mode', 'web-worker') || 'web-worker';
-    const tsdk = cfg?.get?.('tsdk', '') || '';
-    if (mode !== 'terminal') {
-      window.showInformationMessage(
-        'Using bundled TypeScript LanguageService (Web Worker mode). Change typescript.server.mode to "terminal" for external typescript-language-server.',
-      );
-      return;
-    }
-    window.showInformationMessage(
-      tsdk
-        ? `Using TypeScript from: ${tsdk}`
-        : 'Using npm global / workspace TypeScript in terminal (set typescript.tsdk to override).',
-    );
-  });
-
-  const openLogCmd = commands.registerCommand('typescript.openTsServerLog', () => {
-    window.showInformationMessage(
-      'See Output → "LSP: Ts". Set typescript.tsserver.log to terse/verbose, then Restart TS Server.',
-    );
-  });
-
   const reloadJsCmd = commands.registerCommand('javascript.reloadProjects', () => {
     commands.executeCommand('typescript.restartTsServer');
   });
+
+  // ── Real TS/JS Parity Commands ───────────────────────────────────────────
+  const parityDisposables = registerTsParityCommands(renderStatus, () => lastState);
 
   const lspActionsCmd = commands.registerCommand('typescript.lspActions', async () => {
     const cfg = workspace.getConfiguration?.('typescript');
@@ -249,22 +229,34 @@ export function activate(context) {
     const picked = await window.showQuickPick?.(
       [
         {
+          id: 'debug-file',
+          label: 'Debug Current JS/TS File',
+          leftIcon: 'debug-alt',
+          description: 'Launch Node.js DAP debugger',
+        },
+        {
+          id: 'debug-npm',
+          label: 'Debug npm Script…',
+          leftIcon: 'debug-start',
+          description: 'Pick a script from package.json',
+        },
+        {
+          id: 'debug-attach',
+          label: 'Attach to Node.js Inspector…',
+          leftIcon: 'plug',
+          description: '127.0.0.1:9229',
+        },
+        {
+          id: 'organize',
+          label: 'Organize Imports',
+          leftIcon: 'list-ordered',
+          description: 'Sort & deduplicate imports',
+        },
+        {
           id: 'restart',
           label: 'Restart TS Server',
           leftIcon: 'refresh',
           description: `Current mode: ${mode}`,
-        },
-        {
-          id: 'start',
-          label: 'Start TS Server',
-          leftIcon: 'play',
-          description: 'Start or resume TypeScript/JavaScript LSP',
-        },
-        {
-          id: 'stop',
-          label: 'Stop TS Server',
-          leftIcon: 'debug-stop',
-          description: 'Stop active TypeScript/JavaScript LSP session',
         },
         {
           id: 'mode',
@@ -276,32 +268,41 @@ export function activate(context) {
           id: 'config',
           label: 'Go to Project Config',
           leftIcon: 'json',
-          description: 'tsconfig.json / jsconfig.json',
+          description: 'Open or create tsconfig.json / jsconfig.json',
         },
         {
           id: 'version',
           label: 'Select TypeScript Version',
           leftIcon: 'versions',
-          description: 'Inspect bundled or custom TypeScript SDK',
+          description: 'Bundled, Workspace, or custom TSDK',
         },
         {
           id: 'log',
           label: 'Open TS Server Log',
           leftIcon: 'output',
-          description: 'View LSP output details',
+          description: 'Inspect LSP output & verbosity',
+        },
+        {
+          id: 'doctor',
+          label: 'TS/JS Debug Doctor',
+          leftIcon: 'heart',
+          description: 'Check Node, TS runtime, and source maps',
         },
       ],
-      { placeHolder: 'TypeScript / JavaScript Language Server' },
+      { placeHolder: 'TypeScript / JavaScript Controls' },
     );
     if (!picked) return;
     const cmdMap = {
+      'debug-file': 'typescript.debug.currentFile',
+      'debug-npm': 'typescript.debug.npmScript',
+      'debug-attach': 'typescript.debug.attachLoopback',
+      organize: 'typescript.organizeImports',
       restart: 'typescript.restartTsServer',
-      start: 'typescript.startTsServer',
-      stop: 'typescript.stopTsServer',
       mode: 'typescript.selectServerMode',
       config: 'typescript.goToProjectConfig',
       version: 'typescript.selectTypeScriptVersion',
       log: 'typescript.openTsServerLog',
+      doctor: 'typescript.debug.doctor',
     };
     const cmdId = cmdMap[picked.id];
     if (cmdId) void commands.executeCommand(cmdId);
@@ -312,14 +313,12 @@ export function activate(context) {
     stopCmd,
     restartCmd,
     toggleModeCmd,
-    goToConfigCmd,
-    selectVersionCmd,
-    openLogCmd,
     reloadJsCmd,
     lspActionsCmd,
+    ...parityDisposables,
   );
 
-  console.log('[TypeScript] registerServer & status bar ready for', TS_JS_LANGS.join(', '));
+  console.log('[TypeScript] LSP + Node/TS DAP debugger ready for', TS_JS_LANGS.join(', '));
 }
 
 export function deactivate() {

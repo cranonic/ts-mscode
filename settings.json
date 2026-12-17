@@ -86,10 +86,10 @@
   "typescript.tsserver.maxTsServerMemory": {
     "title": "Max TS Server Memory (MB)",
     "type": "number",
-    "default": 3072,
+    "default": 1024,
     "minimum": 128,
-    "maximum": 16384,
-    "description": "Maximum memory (MB) for the TypeScript server process.",
+    "maximum": 8192,
+    "description": "Maximum memory (MB) for the TypeScript server process (mobile-safe default: 1024 MB).",
     "subCategory": "TS/JS > TS Server",
     "order": 21
   },
@@ -607,5 +607,253 @@
     "description": "Allow occasional TypeScript surveys (unused on mobile).",
     "order": 110,
     "subCategory": "TS/JS"
+  },
+  "typescript.suggest.paths": {
+    "title": "Path Completions",
+    "type": "boolean",
+    "default": true,
+    "description": "Enable relative/module path completions in import statements.",
+    "subCategory": "TS/JS > Suggest",
+    "order": 36
+  },
+  "javascript.suggest.paths": {
+    "title": "JavaScript: Path Completions",
+    "type": "boolean",
+    "default": true,
+    "description": "Enable relative/module path completions in JavaScript import statements.",
+    "subCategory": "TS/JS > Suggest",
+    "order": 36
+  },
+  "typescript.suggest.jsdoc.generateReturns": {
+    "title": "JSDoc @returns Generation",
+    "type": "boolean",
+    "default": true,
+    "description": "Generate @returns tags automatically inside JSDoc comment templates.",
+    "subCategory": "TS/JS > Suggest",
+    "order": 37
+  },
+  "javascript.suggest.jsdoc.generateReturns": {
+    "title": "JavaScript: JSDoc @returns Generation",
+    "type": "boolean",
+    "default": true,
+    "description": "Generate @returns tags automatically inside JavaScript JSDoc templates.",
+    "subCategory": "TS/JS > Suggest",
+    "order": 37
+  },
+  "javascript.preferences.importModuleSpecifier": {
+    "title": "JavaScript: Import Module Specifier",
+    "type": "select",
+    "default": "shortest",
+    "enum": ["shortest", "relative", "non-relative", "project-relative"],
+    "description": "Preferred style for auto-import module specifiers in JavaScript.",
+    "subCategory": "TS/JS > Preferences",
+    "order": 40
+  },
+  "javascript.preferences.importModuleSpecifierEnding": {
+    "title": "JavaScript: Import Module Specifier Ending",
+    "type": "select",
+    "default": "auto",
+    "enum": ["auto", "minimal", "index", "js"],
+    "description": "Preferred path ending for JavaScript imports.",
+    "subCategory": "TS/JS > Preferences",
+    "order": 41
+  },
+  "javascript.preferences.jsxAttributeCompletionStyle": {
+    "title": "JavaScript: JSX Attribute Completion Style",
+    "type": "select",
+    "default": "auto",
+    "enum": ["auto", "braces", "none"],
+    "description": "How to complete JSX attribute values in JavaScript/JSX.",
+    "subCategory": "TS/JS > Preferences",
+    "order": 44
+  },
+  "typescript.autoClosingTags": {
+    "title": "JSX Auto-Closing Tags",
+    "type": "boolean",
+    "default": true,
+    "description": "Automatically close JSX tags in TSX files.",
+    "subCategory": "TS/JS > Editor",
+    "order": 52
+  },
+  "javascript.autoClosingTags": {
+    "title": "JavaScript: JSX Auto-Closing Tags",
+    "type": "boolean",
+    "default": true,
+    "description": "Automatically close JSX tags in JSX files.",
+    "subCategory": "TS/JS > Editor",
+    "order": 52
+  },
+  "javascript.format.insertSpaceAfterCommaDelimiter": {
+    "title": "JavaScript: Space After Comma",
+    "type": "boolean",
+    "default": true,
+    "subCategory": "TS/JS > Format",
+    "order": 71
+  },
+  "javascript.format.insertSpaceAfterSemicolonInForStatements": {
+    "title": "JavaScript: Space After Semicolon in for",
+    "type": "boolean",
+    "default": true,
+    "subCategory": "TS/JS > Format",
+    "order": 72
+  },
+  "javascript.format.insertSpaceBeforeAndAfterBinaryOperators": {
+    "title": "JavaScript: Space Around Binary Operators",
+    "type": "boolean",
+    "default": true,
+    "subCategory": "TS/JS > Format",
+    "order": 73
+  },
+  "javascript.format.insertSpaceAfterKeywordsInControlFlowStatements": {
+    "title": "JavaScript: Space After Keywords (if/for/while)",
+    "type": "boolean",
+    "default": true,
+    "subCategory": "TS/JS > Format",
+    "order": 74
+  },
+  "javascript.format.insertSpaceAfterFunctionKeywordForAnonymousFunctions": {
+    "title": "JavaScript: Space After function Keyword",
+    "type": "boolean",
+    "default": true,
+    "subCategory": "TS/JS > Format",
+    "order": 75
+  },
+  "javascript.format.insertSpaceBeforeFunctionParenthesis": {
+    "title": "JavaScript: Space Before Function Parenthesis",
+    "type": "boolean",
+    "default": false,
+    "subCategory": "TS/JS > Format",
+    "order": 76
+  },
+  "javascript.format.placeOpenBraceOnNewLineForFunctions": {
+    "title": "JavaScript: New Line for Function Brace",
+    "type": "boolean",
+    "default": false,
+    "subCategory": "TS/JS > Format",
+    "order": 77
+  },
+  "javascript.format.placeOpenBraceOnNewLineForControlBlocks": {
+    "title": "JavaScript: New Line for Control Block Brace",
+    "type": "boolean",
+    "default": false,
+    "subCategory": "TS/JS > Format",
+    "order": 78
+  },
+  "javascript.format.semicolons": {
+    "title": "JavaScript: Semicolons",
+    "type": "select",
+    "default": "ignore",
+    "enum": ["ignore", "insert", "remove"],
+    "description": "Semicolon preference when formatting JavaScript.",
+    "subCategory": "TS/JS > Format",
+    "order": 79
+  },
+  "typescript.referencesCodeLens.enabled": {
+    "title": "References CodeLens",
+    "type": "boolean",
+    "default": false,
+    "description": "Show inline reference counts above symbols in TypeScript files.",
+    "subCategory": "TS/JS > CodeLens",
+    "order": 85
+  },
+  "typescript.referencesCodeLens.showOnAllFunctions": {
+    "title": "References CodeLens on All Functions",
+    "type": "boolean",
+    "default": false,
+    "description": "Include all functions (not just exported/class members) in References CodeLens.",
+    "subCategory": "TS/JS > CodeLens",
+    "order": 86
+  },
+  "typescript.implementationsCodeLens.enabled": {
+    "title": "Implementations CodeLens",
+    "type": "boolean",
+    "default": false,
+    "description": "Show inline implementation counts above interfaces and abstract classes.",
+    "subCategory": "TS/JS > CodeLens",
+    "order": 87
+  },
+  "typescript.implementationsCodeLens.showOnInterfaceMethods": {
+    "title": "Implementations CodeLens on Interface Methods",
+    "type": "boolean",
+    "default": false,
+    "description": "Show implementation CodeLens on individual interface methods.",
+    "subCategory": "TS/JS > CodeLens",
+    "order": 88
+  },
+  "typescript.implicitProjectConfig.checkJs": {
+    "title": "Implicit Project: Check JS",
+    "type": "boolean",
+    "default": false,
+    "description": "Enable semantic type checking for JavaScript files without a jsconfig.json/tsconfig.json.",
+    "subCategory": "TS/JS > Implicit Project",
+    "order": 92
+  },
+  "typescript.implicitProjectConfig.experimentalDecorators": {
+    "title": "Implicit Project: Experimental Decorators",
+    "type": "boolean",
+    "default": false,
+    "description": "Enable experimentalDecorators for files not belonging to a tsconfig.json project.",
+    "subCategory": "TS/JS > Implicit Project",
+    "order": 93
+  },
+  "typescript.implicitProjectConfig.strictNullChecks": {
+    "title": "Implicit Project: Strict Null Checks",
+    "type": "boolean",
+    "default": true,
+    "description": "Enable strictNullChecks for standalone JS/TS files.",
+    "subCategory": "TS/JS > Implicit Project",
+    "order": 94
+  },
+  "typescript.implicitProjectConfig.strictFunctionTypes": {
+    "title": "Implicit Project: Strict Function Types",
+    "type": "boolean",
+    "default": true,
+    "description": "Enable strictFunctionTypes for standalone JS/TS files.",
+    "subCategory": "TS/JS > Implicit Project",
+    "order": 95
+  },
+  "typescript.implicitProjectConfig.target": {
+    "title": "Implicit Project: Target",
+    "type": "select",
+    "default": "ES2022",
+    "enum": ["ES2020", "ES2021", "ES2022", "ES2023", "ESNext"],
+    "description": "Default ECMAScript target for standalone files.",
+    "subCategory": "TS/JS > Implicit Project",
+    "order": 96
+  },
+  "typescript.implicitProjectConfig.module": {
+    "title": "Implicit Project: Module",
+    "type": "select",
+    "default": "ESNext",
+    "enum": ["CommonJS", "ES2022", "ESNext", "NodeNext"],
+    "description": "Default module system for standalone files.",
+    "subCategory": "TS/JS > Implicit Project",
+    "order": 97
+  },
+  "typescript.debug.execEnvironment": {
+    "title": "Node Debugger Environment",
+    "type": "select",
+    "default": "proot",
+    "enum": ["auto", "proot", "native", "alpine"],
+    "description": "Runtime environment used to execute the Node.js DAP adapter.",
+    "subCategory": "TS/JS > Debug",
+    "order": 102
+  },
+  "typescript.debug.tsRuntime": {
+    "title": "TypeScript Debug Runtime",
+    "type": "select",
+    "default": "auto",
+    "enum": ["auto", "node-strip-types", "tsx", "ts-node", "compiled"],
+    "description": "Strategy used to debug .ts/.tsx files directly.",
+    "subCategory": "TS/JS > Debug",
+    "order": 103
+  },
+  "typescript.debug.adapterPath": {
+    "title": "Custom JS/TS Debug Adapter Path",
+    "type": "string",
+    "default": "",
+    "description": "Optional path to an external DAP server (e.g. vscode-js-debug dapDebugServer.js). Empty = bundled zero-dep Node DAP adapter.",
+    "subCategory": "TS/JS > Debug",
+    "order": 104
   }
 }
