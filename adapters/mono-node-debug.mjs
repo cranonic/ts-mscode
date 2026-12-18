@@ -20,10 +20,50 @@ function normalizeFsPath(p) {
     try {
       return fileURLToPath(p);
     } catch {
-      return p.replace(/^file:\/\//i, '');
+      return decodeURIComponent(p.replace(/^file:\/\//i, ''));
     }
   }
   return path.resolve(p);
+}
+
+function canonicalFileKey(filePath) {
+  const norm = normalizeFsPath(filePath);
+  if (!norm) return '';
+  return norm.replace(/^\/storage\/(?:emulated\/\d+|self\/primary)(?=\/|$)/i, '/sdcard');
+}
+
+function getPathVariants(filePath) {
+  const norm = normalizeFsPath(filePath);
+  if (!norm) return [];
+  const seeds = new Set([norm]);
+  try {
+    seeds.add(fs.realpathSync(norm));
+  } catch {
+    /* file may not exist yet */
+  }
+  const expanded = new Set();
+  for (const s of seeds) {
+    expanded.add(s);
+    if (/^\/sdcard(?:\/|$)/i.test(s)) {
+      expanded.add(s.replace(/^\/sdcard(?=\/|$)/i, '/storage/emulated/0'));
+      expanded.add(s.replace(/^\/sdcard(?=\/|$)/i, '/storage/self/primary'));
+    } else if (/^\/storage\/(?:emulated\/\d+|self\/primary)(?:\/|$)/i.test(s)) {
+      const rest = s.replace(/^\/storage\/(?:emulated\/\d+|self\/primary)/i, '');
+      expanded.add(`/sdcard${rest}`);
+      expanded.add(`/storage/emulated/0${rest}`);
+      expanded.add(`/storage/self/primary${rest}`);
+    }
+  }
+  const urlsAndPaths = new Set();
+  for (const p of expanded) {
+    urlsAndPaths.add(p);
+    try {
+      urlsAndPaths.add(pathToFileURL(p).href);
+    } catch {
+      /* ignore */
+    }
+  }
+  return Array.from(urlsAndPaths);
 }
 
 function escapeRegExp(s) {
@@ -101,6 +141,8 @@ class MonoNodeDebugSession {
     this.stopOnEntry = false;
     this.noDebug = false;
     this.configured = false;
+    this.initialBreakpointsApplied = false;
+    this.pendingInitialResume = false;
     this.firstBreakSeen = false;
     this.scripts = new Map();
     this.sourceRefToScriptId = new Map();
@@ -175,6 +217,7 @@ class MonoNodeDebugSession {
           this.dap.respond(msg, {});
           if (this.cdp && !this.noDebug) {
             await this.cdp.send('Runtime.runIfWaitingForDebugger').catch(() => {});
+            await this.flushPendingInitialResume();
           }
           break;
         case 'threads':
@@ -282,9 +325,33 @@ class MonoNodeDebugSession {
 
     const wsUrl = await new Promise((resolve, reject) => {
       let stderrAcc = '';
+      let settled = false;
+
+      const finishResolve = (url) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        child.off('error', onLaunchError);
+        child.off('exit', onLaunchExit);
+        resolve(url);
+      };
+
+      const finishReject = (err) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        child.off('error', onLaunchError);
+        child.off('exit', onLaunchExit);
+        reject(err);
+      };
+
       const timer = setTimeout(() => {
-        reject(new Error(`Timed out waiting for Node.js inspector URL. stderr:\n${stderrAcc}`));
+        finishReject(new Error(`Timed out waiting for Node.js inspector URL. stderr:\n${stderrAcc}`));
       }, 10000);
+
+      const onLaunchError = (err) => finishReject(err);
+      const onLaunchExit = (code) =>
+        finishReject(new Error(`Node process exited early (code=${code}). stderr:\n${stderrAcc}`));
 
       child.stderr.on('data', (chunk) => {
         const text = chunk.toString('utf8');
@@ -295,8 +362,7 @@ class MonoNodeDebugSession {
         }
         const m = /ws:\/\/(?:127\.0\.0\.1|localhost|\[::1\]):\d+\/[^\s\r\n]+/.exec(text);
         if (m) {
-          clearTimeout(timer);
-          resolve(m[0]);
+          finishResolve(m[0]);
         } else if (
           !text.includes('For help, see: https://nodejs.org/en/docs/inspector') &&
           !text.includes('Debugger attached.')
@@ -305,14 +371,8 @@ class MonoNodeDebugSession {
         }
       });
 
-      child.once('error', (err) => {
-        clearTimeout(timer);
-        reject(err);
-      });
-      child.once('exit', (code) => {
-        clearTimeout(timer);
-        reject(new Error(`Node process exited early (code=${code}). stderr:\n${stderrAcc}`));
-      });
+      child.once('error', onLaunchError);
+      child.once('exit', onLaunchExit);
     });
 
     await this.attachCdp(wsUrl);
@@ -329,9 +389,26 @@ class MonoNodeDebugSession {
     this.dap.respond(req, {});
   }
 
+  hasSourceBreakpointAt(filePath, line1Based) {
+    if (!filePath || !line1Based) return false;
+    const key = canonicalFileKey(filePath);
+    const entry = this.breakpointsByFile.get(key);
+    if (!entry) return false;
+    return entry.specs.some((b) => (b.line || 1) === line1Based && !b.logMessage);
+  }
+
+  async flushPendingInitialResume() {
+    if (!this.pendingInitialResume || !this.cdp) return;
+    if (!this.initialBreakpointsApplied || !this.configured) return;
+    this.pendingInitialResume = false;
+    await this.cdp.send('Debugger.resume').catch(() => {});
+  }
+
   async attachCdp(wsUrl) {
     const cdp = new LoopbackCdpClient();
     this.cdp = cdp;
+    this.initialBreakpointsApplied = false;
+    this.pendingInitialResume = false;
     await cdp.connect(wsUrl);
 
     cdp.on('Debugger.scriptParsed', (params) => {
@@ -339,7 +416,7 @@ class MonoNodeDebugSession {
       const fsPath = url.startsWith('file://')
         ? normalizeFsPath(url)
         : path.isAbsolute(url)
-          ? url
+          ? normalizeFsPath(url)
           : '';
       const sourceRef = fsPath ? 0 : this.nextSourceRef++;
       this.scripts.set(params.scriptId, { url, path: fsPath, sourceRef });
@@ -352,21 +429,34 @@ class MonoNodeDebugSession {
     });
 
     cdp.on('Debugger.paused', (params) => {
+      const frames = Array.isArray(params.callFrames) ? params.callFrames : [];
+      const topCf = frames[0];
+      const topScript = topCf?.location?.scriptId ? this.scripts.get(topCf.location.scriptId) : null;
+      const topPath = topScript?.path || (topCf?.url ? normalizeFsPath(topCf.url) : '');
+      const topLine = (topCf?.location?.lineNumber ?? 0) + 1;
+      const hitsExplicitBp =
+        (Array.isArray(params.hitBreakpoints) && params.hitBreakpoints.length > 0) ||
+        this.hasSourceBreakpointAt(topPath, topLine);
+
       if (
         !this.firstBreakSeen &&
         this.isLaunch &&
         !this.stopOnEntry &&
         (params.reason === 'Break on start' || params.reason === 'other') &&
-        (!params.hitBreakpoints || params.hitBreakpoints.length === 0)
+        !hitsExplicitBp
       ) {
         this.firstBreakSeen = true;
-        void cdp.send('Debugger.resume').catch(() => {});
+        if (this.initialBreakpointsApplied && this.configured) {
+          void cdp.send('Debugger.resume').catch(() => {});
+        } else {
+          this.pendingInitialResume = true;
+        }
         return;
       }
       this.firstBreakSeen = true;
 
       this.clearPausedState();
-      for (const cf of Array.isArray(params.callFrames) ? params.callFrames : []) {
+      for (const cf of frames) {
         this.callFrames.set(this.nextFrameId++, cf);
       }
 
@@ -374,7 +464,7 @@ class MonoNodeDebugSession {
       if (params.reason === 'exception' || params.reason === 'promiseRejection') {
         reason = 'exception';
         this.lastException = params.data || null;
-      } else if (Array.isArray(params.hitBreakpoints) && params.hitBreakpoints.length > 0) {
+      } else if (hitsExplicitBp) {
         reason = 'breakpoint';
       } else if (params.reason === 'Break on start') {
         reason = 'entry';
@@ -388,18 +478,24 @@ class MonoNodeDebugSession {
     await cdp.send('Debugger.setPauseOnExceptions', { state: this.exceptionState });
 
     for (const [filePath, bps] of this.pendingBreakpoints.entries()) {
-      await this.applyBreakpointsForFile(filePath, bps);
+      const results = await this.applyBreakpointsForFile(filePath, bps);
+      for (const bp of results) {
+        this.dap.event('breakpoint', { reason: 'changed', breakpoint: bp });
+      }
     }
     this.pendingBreakpoints.clear();
+    this.initialBreakpointsApplied = true;
 
     if (this.configured) {
       await cdp.send('Runtime.runIfWaitingForDebugger').catch(() => {});
+      await this.flushPendingInitialResume();
     }
   }
 
   async applyBreakpointsForFile(filePath, bps) {
     const norm = normalizeFsPath(filePath);
-    const prev = this.breakpointsByFile.get(norm);
+    const key = canonicalFileKey(filePath);
+    const prev = this.breakpointsByFile.get(key);
     if (prev && this.cdp) {
       for (const id of prev.cdpIds) {
         await this.cdp.send('Debugger.removeBreakpoint', { breakpointId: id }).catch(() => {});
@@ -408,8 +504,8 @@ class MonoNodeDebugSession {
 
     const cdpIds = [];
     const results = [];
-    const fileUrl = pathToFileURL(norm).href;
-    const urlRegex = `^(${escapeRegExp(fileUrl)}|${escapeRegExp(norm)})$`;
+    const variants = getPathVariants(norm);
+    const urlRegex = `^(${variants.map(escapeRegExp).join('|')})$`;
 
     for (let i = 0; i < bps.length; i++) {
       const bp = bps[i];
@@ -443,7 +539,7 @@ class MonoNodeDebugSession {
       }
     }
 
-    this.breakpointsByFile.set(norm, { cdpIds, specs: bps });
+    this.breakpointsByFile.set(key, { cdpIds, specs: bps });
     return results;
   }
 
@@ -455,8 +551,9 @@ class MonoNodeDebugSession {
       return;
     }
     const norm = normalizeFsPath(filePath);
+    const key = canonicalFileKey(filePath);
     if (!this.cdp) {
-      this.pendingBreakpoints.set(norm, bps);
+      this.pendingBreakpoints.set(key, bps);
       this.dap.respond(req, {
         breakpoints: bps.map((b, idx) => ({ id: idx + 1, verified: true, line: b.line })),
       });
@@ -484,8 +581,12 @@ class MonoNodeDebugSession {
     const levels = Number(args.levels || 20);
     const all = Array.from(this.callFrames.entries()).map(([id, cf]) => {
       const script = this.scripts.get(cf.location.scriptId);
-      const filePath = script?.path || '';
-      const name = filePath ? path.basename(filePath) : script?.url || `script_${cf.location.scriptId}`;
+      const fallbackPath =
+        cf.url && (cf.url.startsWith('file://') || path.isAbsolute(cf.url))
+          ? normalizeFsPath(cf.url)
+          : '';
+      const filePath = script?.path || fallbackPath;
+      const name = filePath ? path.basename(filePath) : script?.url || cf.url || `script_${cf.location.scriptId}`;
       return {
         id,
         name: cf.functionName || '(anonymous)',

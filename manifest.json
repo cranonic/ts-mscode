@@ -2,7 +2,7 @@
   "id": "language-support.typescript",
   "name": "TS/JS",
   "description": "Full TypeScript & JavaScript language features (Web Worker LSP or terminal typescript-language-server) plus built-in Node.js / TypeScript DAP debugging.",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "category": "Language Support",
   "tags": [
     "typescript",

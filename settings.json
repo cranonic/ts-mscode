@@ -141,6 +141,14 @@
     "subCategory": "TS/JS > TS Server",
     "order": 27
   },
+  "typescript.tsserver.pluginPaths": {
+    "title": "TS Server Plugin Paths",
+    "type": "array",
+    "default": [],
+    "description": "Optional extra TypeScript language service plugin package paths (empty = no external plugins loaded).",
+    "subCategory": "TS/JS > TS Server",
+    "order": 28
+  },
   "typescript.suggest.enabled": {
     "title": "Suggestions Enabled",
     "type": "boolean",

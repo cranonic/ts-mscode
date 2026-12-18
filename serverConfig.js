@@ -219,6 +219,10 @@ export function resolveTsOptions(settings) {
   };
 
   const maxTsServerMemory = get('typescript.tsserver.maxTsServerMemory', DEFAULT_MAX_TSSERVER_MEMORY);
+  const rawPluginPaths = get('typescript.tsserver.pluginPaths', []);
+  const pluginPaths = Array.isArray(rawPluginPaths)
+    ? rawPluginPaths.filter((p) => typeof p === 'string' && p.trim().length > 0)
+    : [];
 
   return {
     mode: serverMode === 'terminal' ? 'terminal' : 'web-worker',
@@ -256,8 +260,14 @@ export function resolveTsOptions(settings) {
       preferences,
       formatOptions,
       implicitProjectConfiguration,
+      ...(pluginPaths.length > 0
+        ? {
+            plugins: pluginPaths.map((location) => ({ name: location, location })),
+          }
+        : {}),
       tsserver: {
         ...(get('typescript.tsdk', '') ? { path: get('typescript.tsdk', '') } : {}),
+        ...(pluginPaths.length > 0 ? { pluginPaths } : {}),
         logVerbosity: get('typescript.tsserver.log', 'off'),
         maxTsServerMemory,
       },

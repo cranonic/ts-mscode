@@ -32,6 +32,7 @@ class TestDapHarness {
     this.seq = 1;
     this.pending = new Map();
     this.events = [];
+    this.unconsumedEvents = [];
     this.eventWaiters = [];
 
     proc.stdout.on('data', (chunk) => {
@@ -71,14 +72,17 @@ class TestDapHarness {
     }
     if (msg.type === 'event') {
       this.events.push(msg);
-      for (let i = this.eventWaiters.length - 1; i >= 0; i--) {
+      for (let i = 0; i < this.eventWaiters.length; i++) {
         const w = this.eventWaiters[i];
         if (w.predicate(msg)) {
           this.eventWaiters.splice(i, 1);
           clearTimeout(w.timer);
           w.resolve(msg);
+          return;
         }
       }
+      if (!this.unconsumedEvents) this.unconsumedEvents = [];
+      this.unconsumedEvents.push(msg);
     }
   }
 
@@ -112,9 +116,9 @@ class TestDapHarness {
   }
 
   waitForEvent(eventName, timeoutMs = 8000) {
-    const existingIdx = this.events.findIndex((e) => e.event === eventName);
+    const existingIdx = this.unconsumedEvents.findIndex((e) => e.event === eventName);
     if (existingIdx !== -1) {
-      return Promise.resolve(this.events.splice(existingIdx, 1)[0]);
+      return Promise.resolve(this.unconsumedEvents.splice(existingIdx, 1)[0]);
     }
     return new Promise((resolve, reject) => {
       const timer = setTimeout(
@@ -250,6 +254,83 @@ describe('ts-mscode Node DAP Adapter & VS Code Parity', () => {
     expect(opts.implicitProjectConfiguration.checkJs).toBe(true);
     expect(opts.javascript.formatOptions.semicolons).toBe('remove');
     expect(opts.codeLens).toBe(true);
+  });
+
+  test('hits line-1 & symlinked breakpoints when setBreakpoints + configurationDone race ahead of launch', async () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mono-dap-race-'));
+    const realDir = path.join(tmpDir, 'real');
+    const linkDir = path.join(tmpDir, 'link');
+    fs.mkdirSync(realDir);
+    fs.symlinkSync(realDir, linkDir, 'dir');
+
+    const realScript = path.join(realDir, 'fast.mjs');
+    const symlinkScript = path.join(linkDir, 'fast.mjs');
+    fs.writeFileSync(
+      realScript,
+      [
+        'const alpha = 42;', // line 1: must NOT be skipped by --inspect-brk auto-resume
+        'const beta = alpha * 2;',
+        'console.log("BETA=" + beta);',
+      ].join('\n'),
+      'utf8',
+    );
+
+    const proc = spawn('node', [adapterPath], { stdio: ['pipe', 'pipe', 'pipe'] });
+    const dap = new TestDapHarness(proc);
+
+    try {
+      await dap.request('initialize', { adapterID: 'node', linesStartAt1: true });
+      await dap.waitForEvent('initialized');
+
+      // Mirror DebugSession.initializeAndStart(): fire launch WITHOUT awaiting it before
+      // sending setBreakpoints (using the symlink path!) and configurationDone.
+      const launchPromise = dap.request('launch', {
+        program: realScript,
+        cwd: realDir,
+        stopOnEntry: false,
+      });
+      const bpPromise = dap.request('setBreakpoints', {
+        source: { path: symlinkScript },
+        breakpoints: [{ line: 1 }],
+      });
+      const configPromise = dap.request('configurationDone');
+      const stoppedPromise = dap.waitForEvent('stopped');
+
+      await Promise.all([launchPromise, bpPromise, configPromise]);
+      const stopped = await stoppedPromise;
+      expect(stopped.body.reason).toBe('breakpoint');
+
+      const stack = await dap.request('stackTrace', { threadId: 1 });
+      const topFrame = stack.stackFrames[0];
+      expect(topFrame?.line).toBe(1);
+
+      // Step over line 1 so `alpha` is initialized before checking variables
+      const stepStopped = dap.waitForEvent('stopped');
+      await dap.request('next', { threadId: 1 });
+      await stepStopped;
+
+      const stack2 = await dap.request('stackTrace', { threadId: 1 });
+      const frame2 = stack2.stackFrames[0];
+      expect(frame2?.line).toBe(2);
+
+      const scopes = await dap.request('scopes', { frameId: frame2.id });
+      const localScope = scopes.scopes.find((s) => s.name === 'Local') || scopes.scopes[0];
+      expect(localScope).toBeDefined();
+
+      const vars = await dap.request('variables', {
+        variablesReference: localScope.variablesReference,
+      });
+      const alphaVar = vars.variables.find((v) => v.name === 'alpha');
+      expect(alphaVar?.value).toBe('42');
+
+      const termPromise = dap.waitForEvent('terminated');
+      await dap.request('continue', { threadId: 1 });
+      await termPromise;
+      await dap.request('disconnect', { terminateDebuggee: true });
+    } finally {
+      proc.kill('SIGTERM');
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
   });
 
   test('organizeImportsText sorts and deduplicates JS/TS import groups cleanly', () => {
